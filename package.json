@@ -1,0 +1,66 @@
+{
+    "name": "internetdata-better-auth",
+    "version": "1.0.0",
+    "description": "Official Better Auth plugin for the InternetData API. Look up the visitor behind each sign-up: location, network, VPN, proxy, Tor and hosting, and refuse the ones you choose.",
+    "type": "module",
+    "packageManager": "pnpm@12.12.1",
+    "license": "MIT",
+    "homepage": "https://internetdata.io",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/internetdata/sdk-nodejs-better-auth.git"
+    },
+    "bugs": {
+        "url": "https://github.com/internetdata/sdk-nodejs-better-auth/issues"
+    },
+    "keywords": [
+        "better-auth",
+        "better-auth-plugin",
+        "authentication",
+        "sign-up",
+        "ip-geolocation",
+        "ip-intelligence",
+        "geoblocking",
+        "vpn-detection",
+        "proxy-detection",
+        "tor",
+        "hosting",
+        "asn"
+    ],
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "@internetdata/internetdata": "^3.5.0"
+    },
+    "peerDependencies": {
+        "better-auth": ">=1.7"
+    },
+    "devDependencies": {
+        "@mslmio/eslint-config": "^2.7.0",
+        "@types/node": "^26.2.0",
+        "better-auth": "1.7.28",
+        "eslint": "^10.16.0",
+        "typescript": "^6.0.3"
+    },
+    "scripts": {
+        "build": "rm -rf dist && tsc",
+        "lint": "eslint",
+        "test": "pnpm run build && node --test test/*.test.mjs",
+        "prepublishOnly": "pnpm run build"
+    }
+}

@@ -1,0 +1,341 @@
+// The plugin inside a real Better Auth instance on the memory adapter, driven through `auth.handler` as an
+// HTTP request and through `auth.api` as a server-side call.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { afterEach, test } from 'node:test';
+
+import { betterAuth } from 'better-auth';
+import { memoryAdapter } from 'better-auth/adapters/memory';
+import { InternetData } from '@internetdata/internetdata';
+
+import { BLOCKED_CODE, headerIpSelector, internetdata } from '../dist/index.js';
+
+const data = JSON.parse(readFileSync(new URL('../testdata/testdata.json', import.meta.url), 'utf8'));
+// Served answers from the lookup corpus: the free plan's basics, and a paid plan's.
+const FREE = data.lookup.find((c) => c.name === 'free-answer').body;
+const PAID = data.lookup.find((c) => c.name === 'paid-full-shape').body;
+const PUBLIC_IP = '45.83.91.1';
+const PROXY_IP = '203.0.113.7';
+const BASE_URL = 'http://localhost:3000';
+const require = createRequire(import.meta.url);
+const VERSION = require('../package.json').version;
+const BASE_VERSION = require('@internetdata/internetdata/package.json').version;
+const realFetch = globalThis.fetch;
+
+afterEach(() => {
+    globalThis.fetch = realFetch;
+});
+
+// A client whose every answer is `body`, or whatever `answer` returns, recording the addresses it was asked.
+function stubClient(body = PAID, answer = undefined) {
+    const asked = [];
+    const client = new InternetData({
+        cache: false,
+        retries: 0,
+        fetch: async (input) => {
+            const url = new URL(typeof input === 'string' ? input : input.url);
+            const ip = decodeURIComponent(url.pathname.slice(1));
+            asked.push(ip);
+            if (answer !== undefined) {
+                return answer(ip);
+            }
+            return new Response(JSON.stringify({ ...body, ip: ip }), {
+                status: 200, headers: { 'content-type': 'application/json' },
+            });
+        },
+    });
+    return { client: client, asked: asked };
+}
+
+function makeAuth(plugin, advanced = {}) {
+    const db = { user: [], session: [], account: [], verification: [] };
+    const logs = [];
+    const auth = betterAuth({
+        baseURL: BASE_URL,
+        secret: 'a-test-secret-that-is-at-least-32-characters-long',
+        database: memoryAdapter(db),
+        emailAndPassword: { enabled: true },
+        advanced: advanced,
+        logger: {
+            log: (level, message) => {
+                logs.push({ level: level, message: message });
+            },
+        },
+        plugins: [plugin],
+    });
+    return { auth: auth, db: db, logs: logs };
+}
+
+let n = 0;
+async function signUp(auth, headers = { 'x-forwarded-for': PUBLIC_IP }) {
+    n += 1;
+    const res = await auth.handler(new Request(`${BASE_URL}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: BASE_URL, ...headers },
+        body: JSON.stringify({ email: `user${n}@example.com`, password: 'correct-horse-battery', name: 'User' }),
+    }));
+    return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+async function signIn(auth, headers = { 'x-forwarded-for': PUBLIC_IP }) {
+    const res = await auth.handler(new Request(`${BASE_URL}/api/auth/sign-in/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: BASE_URL, ...headers },
+        body: JSON.stringify({ email: 'nobody@example.com', password: 'correct-horse-battery' }),
+    }));
+    return { status: res.status };
+}
+
+test('a VPN sign-up is refused with 403 and its code, and no user is made', async () => {
+    const { client, asked } = stubClient();
+    const { auth, db } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.code, BLOCKED_CODE);
+    assert.equal(res.body.message, 'Access from this network is not allowed.');
+    assert.deepEqual(asked, [PUBLIC_IP]);
+    assert.equal(db.user.length, 0);
+});
+
+test('a clean sign-up goes through and makes the user', async () => {
+    const { client, asked } = stubClient({ ...PAID, is_vpn: false });
+    const { auth, db } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 200);
+    assert.deepEqual(asked, [PUBLIC_IP]);
+    assert.equal(db.user.length, 1);
+});
+
+test('the message is yours to set', async () => {
+    const { client } = stubClient();
+    const { auth } = makeAuth(internetdata({
+        client: client, blockCondition: { isVpn: true }, message: 'Turn off your VPN to sign up.',
+    }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.message, 'Turn off your VPN to sign up.');
+});
+
+test('without a blockCondition nobody is refused, and onLookup sees each answer', async () => {
+    const { client } = stubClient();
+    const seen = [];
+    const { auth, db } = makeAuth(internetdata({
+        client: client,
+        onLookup: (lookup, request) => {
+            seen.push({ ip: lookup.ip, isVpn: lookup.result?.isVpn, path: request.path });
+        },
+    }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 200);
+    assert.equal(db.user.length, 1);
+    assert.deepEqual(seen, [{ ip: PUBLIC_IP, isVpn: true, path: '/sign-up/email' }]);
+});
+
+test('sign-in is not checked by default, and is with paths', async () => {
+    const first = stubClient();
+    const plain = makeAuth(internetdata({ client: first.client, blockCondition: { isVpn: true } }));
+    assert.equal((await signIn(plain.auth)).status, 401);
+    assert.deepEqual(first.asked, []);
+
+    const second = stubClient();
+    const wide = makeAuth(internetdata({
+        client: second.client, blockCondition: { isVpn: true }, paths: ['/sign-up/email', '/sign-in/*'],
+    }));
+    assert.equal((await signIn(wide.auth)).status, 403);
+    assert.deepEqual(second.asked, [PUBLIC_IP]);
+});
+
+test('a path not starting with a slash is refused when the plugin is built', () => {
+    assert.throws(() => internetdata({ paths: ['sign-up/email'] }), /must start with "\/"/);
+});
+
+test('a blockCondition that constrains nothing is refused when the plugin is built', () => {
+    assert.throws(() => internetdata({ blockCondition: { isVpn: false } }), /constrains nothing/);
+});
+
+// A key it does not read did nothing: a misspelled `blockCondition` blocked nobody without a word.
+// Better Auth's logger is not up when the plugin is built: `onWarn` takes the warning, else `console.warn`.
+test('a key the plugin does not read warns once when it is built, naming the options', () => {
+    const warned = [];
+    internetdata({ blockConditon: { isVpn: true }, onWarn: (message) => warned.push(message) });
+    assert.deepEqual(warned, [
+        'internetdata: unknown option "blockConditon", which does nothing. The options are allowBots, '
+        + 'apiKey, baseUrl, blockCondition, cache, client, failClosed, ipSelector, message, onError, '
+        + 'onLookup, onMissingField, onWarn, paths, retries, skip, timeoutMs.',
+    ]);
+});
+
+test('without an onWarn the warning goes to console.warn', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    internetdata({ blockConditon: { isVpn: true } });
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(warn.mock.calls[0].arguments[0], /^internetdata: unknown option "blockConditon"/);
+});
+
+test('every option it reads, paths, message and onLookup included, warns nothing when it is built', () => {
+    const warned = [];
+    internetdata({
+        client: stubClient().client,
+        apiKey: 'key',
+        baseUrl: 'https://example.test',
+        cache: false,
+        timeoutMs: 1000,
+        retries: 0,
+        ipSelector: () => PUBLIC_IP,
+        blockCondition: { isVpn: true },
+        failClosed: false,
+        allowBots: false,
+        onMissingField: 'warn',
+        skip: () => false,
+        onWarn: (message) => warned.push(message),
+        onError: () => {},
+        paths: ['/sign-up/email'],
+        message: 'No.',
+        onLookup: () => {},
+    });
+    assert.deepEqual(warned, []);
+});
+
+test('a failed lookup lets the sign-up through and is logged as a warning', async () => {
+    const { client } = stubClient(undefined, () => {
+        throw new TypeError('fetch failed');
+    });
+    const { auth, db, logs } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 200);
+    assert.equal(db.user.length, 1);
+    const line = logs.find((l) => l.message.includes('internetdata: lookup of'));
+    assert.ok(line, JSON.stringify(logs));
+    assert.equal(line.level, 'warn');
+    assert.match(line.message, /let through/);
+});
+
+test('failClosed refuses the sign-up when the lookup fails', async () => {
+    const { client } = stubClient(undefined, () => {
+        throw new TypeError('fetch failed');
+    });
+    const { auth, db } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true }, failClosed: true }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 403);
+    assert.equal(db.user.length, 0);
+});
+
+test('a spent quota lets the sign-up through, logged at error level, and is not retried', async () => {
+    const { client, asked } = stubClient(undefined, () => new Response(
+        JSON.stringify({ error: 'quota_exceeded', message: 'quota exceeded' }),
+        { status: 429, headers: { 'content-type': 'application/json' } },
+    ));
+    const { auth, db, logs } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 200);
+    assert.equal(db.user.length, 1);
+    assert.deepEqual(asked, [PUBLIC_IP]);
+    // The core writes the line, once a minute, through the logger the plugin hands it: Better Auth's.
+    const lines = logs.filter((l) => /quota_exceeded/.test(l.message));
+    assert.equal(lines.length, 1, JSON.stringify(logs));
+    assert.equal(lines[0].level, 'error');
+});
+
+test('a free key\'s answer without is_vpn matches no isVpn condition', async () => {
+    const { client, asked } = stubClient(FREE);
+    const seen = [];
+    const { auth, db } = makeAuth(internetdata({
+        client: client,
+        blockCondition: { isVpn: true },
+        onMissingField: 'ignore',
+        onLookup: (lookup) => {
+            seen.push(lookup);
+        },
+    }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 200);
+    assert.equal(db.user.length, 1);
+    assert.deepEqual(asked, [PUBLIC_IP]);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].result.isVpn, undefined);
+    assert.equal(seen[0].blocked, false);
+});
+
+test('the address is Better Auth\'s own: one X-Forwarded-For entry, or past trustedProxies', async () => {
+    const one = stubClient({ ...PAID, is_vpn: false });
+    const plain = makeAuth(internetdata({ client: one.client }));
+    await signUp(plain.auth, { 'x-forwarded-for': PUBLIC_IP });
+    assert.deepEqual(one.asked, [PUBLIC_IP]);
+
+    const chain = stubClient({ ...PAID, is_vpn: false });
+    const trusted = makeAuth(internetdata({ client: chain.client }), {
+        ipAddress: { trustedProxies: [`${PROXY_IP}/32`] },
+    });
+    await signUp(trusted.auth, { 'x-forwarded-for': `1.1.1.1, ${PUBLIC_IP}, ${PROXY_IP}` });
+    assert.deepEqual(chain.asked, [PUBLIC_IP]);
+
+    const header = stubClient({ ...PAID, is_vpn: false });
+    const edge = makeAuth(internetdata({ client: header.client }), {
+        ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+    });
+    await signUp(edge.auth, { 'cf-connecting-ip': PUBLIC_IP, 'x-forwarded-for': '1.1.1.1' });
+    assert.deepEqual(header.asked, [PUBLIC_IP]);
+});
+
+test('an X-Forwarded-For the visitor sent is no way past the check: a chain is checked at its right-most entry', async () => {
+    const { client, asked } = stubClient();
+    const { auth, db, logs } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    // What one appending proxy forwards for a visitor who sent no X-Forwarded-For, then for one who sent 1.1.1.1.
+    assert.equal((await signUp(auth, { 'x-forwarded-for': PUBLIC_IP })).status, 403);
+    assert.equal((await signUp(auth, { 'x-forwarded-for': `1.1.1.1, ${PUBLIC_IP}` })).status, 403);
+    assert.equal((await signUp(auth, { 'x-forwarded-for': `1.1.1.1, ${PUBLIC_IP}` })).status, 403);
+    assert.equal(db.user.length, 0);
+    assert.deepEqual(asked, [PUBLIC_IP, PUBLIC_IP, PUBLIC_IP]);
+    const chainWarnings = logs.filter((l) => l.level === 'warn' && l.message.includes('right-most'));
+    assert.equal(chainWarnings.length, 1, JSON.stringify(logs));
+});
+
+test('an IPv6 visitor is looked up at their own address, not the /64 Better Auth keys its rate limiter on', async () => {
+    const { client, asked } = stubClient();
+    const { auth } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth, { 'x-forwarded-for': '2001:1600:18:20a::192' });
+    assert.equal(res.status, 403);
+    // Better Auth writes an IPv6 address out in full.
+    assert.deepEqual(asked, ['2001:1600:0018:020a:0000:0000:0000:0192']);
+});
+
+test('a selector of yours replaces Better Auth\'s address', async () => {
+    const { client, asked } = stubClient();
+    const { auth } = makeAuth(internetdata({
+        client: client, blockCondition: { isVpn: true }, ipSelector: headerIpSelector('CF-Connecting-IP'),
+    }));
+    const res = await signUp(auth, { 'cf-connecting-ip': PUBLIC_IP });
+    assert.equal(res.status, 403);
+    assert.deepEqual(asked, [PUBLIC_IP]);
+});
+
+test('a server-side auth.api call is checked from the headers it is given', async () => {
+    const { client, asked } = stubClient();
+    const { auth, db } = makeAuth(internetdata({ client: client, blockCondition: { isVpn: true } }));
+    await assert.rejects(
+        auth.api.signUpEmail({
+            body: { email: 'server@example.com', password: 'correct-horse-battery', name: 'Server' },
+            headers: new Headers({ 'x-forwarded-for': PUBLIC_IP }),
+        }),
+        (err) => err.status === 'FORBIDDEN' && err.body?.code === BLOCKED_CODE,
+    );
+    assert.deepEqual(asked, [PUBLIC_IP]);
+    assert.equal(db.user.length, 0);
+});
+
+test('every lookup names this plugin first in its User-Agent, then the SDK', async () => {
+    const agents = [];
+    globalThis.fetch = async (input, init) => {
+        const request = new Request(input, init);
+        agents.push(request.headers.get('user-agent'));
+        return new Response(JSON.stringify({ ...PAID, ip: PUBLIC_IP }), {
+            status: 200, headers: { 'content-type': 'application/json' },
+        });
+    };
+    const { auth } = makeAuth(internetdata({ apiKey: 'test-key', cache: false, blockCondition: { isVpn: true } }));
+    const res = await signUp(auth);
+    assert.equal(res.status, 403);
+    assert.deepEqual(agents, [`internetdata-better-auth/${VERSION} internetdata-nodejs/${BASE_VERSION}`]);
+});
