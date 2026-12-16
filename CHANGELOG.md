@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.1 - 2026-12-16
+
+### Features
+
+- Require @internetdata/internetdata 3.6.0: block on isPlace and place ([`b793e79`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/b793e79d20d0db4edddb484fb8720a172afea07d))
+
 ## 1.0.0 - 2026-12-15
 
 ### Features
