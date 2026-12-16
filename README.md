@@ -57,6 +57,7 @@ blockCondition: { asn: { type: 'hosting' } }                          // the net
 blockCondition: [{ isHosting: true }, { isCdn: true }]                // servers, not people
 blockCondition: [{ isVpn: true }, { isResproxy: true }]               // anonymity
 blockCondition: { isIspproxy: true }                                  // an ISP proxy
+blockCondition: { place: { category: 'airport' } }                    // an airport's network
 blockCondition: { isVpn: true, vpn: { provider: 'nordvpn' } }         // one provider
 blockCondition: { resproxy: { hits: { gte: 5 } } }                    // a numeric threshold
 ```

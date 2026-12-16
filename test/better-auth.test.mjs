@@ -238,6 +238,38 @@ test('a spent quota lets the sign-up through, logged at error level, and is not 
     assert.equal(lines[0].level, 'error');
 });
 
+// `is_place` and `place` are a paid plan's: a condition on either refuses a place's public address and passes any
+// other visitor, and on the basics, which lack both, it passes with a warning.
+test('a sign-up from a place is refused on isPlace and place.category, and any other visitor goes through', async () => {
+    const place = data.lookup.find((c) => c.name === 'paid-every-detail').body;
+    assert.equal(place.is_place, true);
+    for (const blockCondition of [{ isPlace: true }, { place: { category: 'airport' } }]) {
+        const { client, asked } = stubClient(place);
+        const { auth, db } = makeAuth(internetdata({ client: client, blockCondition: blockCondition }));
+        const res = await signUp(auth);
+        assert.equal(res.status, 403, JSON.stringify(blockCondition));
+        assert.equal(res.body.code, BLOCKED_CODE);
+        assert.deepEqual(asked, [PUBLIC_IP]);
+        assert.equal(db.user.length, 0);
+
+        const passing = makeAuth(internetdata({ client: stubClient(PAID).client, blockCondition: blockCondition }));
+        assert.equal((await signUp(passing.auth)).status, 200, JSON.stringify(blockCondition));
+        assert.equal(passing.db.user.length, 1);
+    }
+    const hotel = makeAuth(internetdata({
+        client: stubClient(place).client, blockCondition: { place: { category: 'hotel' } },
+    }));
+    assert.equal((await signUp(hotel.auth)).status, 200);
+
+    const warnings = [];
+    const basics = makeAuth(internetdata({
+        client: stubClient(FREE).client, blockCondition: { isPlace: true }, onWarn: (message) => warnings.push(message),
+    }));
+    assert.equal((await signUp(basics.auth)).status, 200);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /isPlace/);
+});
+
 test('a free key\'s answer without is_vpn matches no isVpn condition', async () => {
     const { client, asked } = stubClient(FREE);
     const seen = [];

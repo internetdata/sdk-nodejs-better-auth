@@ -45,7 +45,7 @@
         "node": ">=22"
     },
     "dependencies": {
-        "@internetdata/internetdata": "^3.5.0"
+        "@internetdata/internetdata": "^3.6.0"
     },
     "peerDependencies": {
         "better-auth": ">=1.7"
