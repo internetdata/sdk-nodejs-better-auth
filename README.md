@@ -1,9 +1,9 @@
-# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/) InternetData Better Auth Plugin
+# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-nodejs-better-auth) InternetData Better Auth Plugin
 
 [![npm](https://img.shields.io/npm/v/internetdata-better-auth.svg)](https://www.npmjs.com/package/internetdata-better-auth)
 [![license](https://img.shields.io/npm/l/internetdata-better-auth.svg)](LICENSE)
 
-The official [Better Auth](https://www.better-auth.com) plugin for the [InternetData](https://internetdata.io) API: it looks up the address behind each sign-up, where it is, which network it comes from and whether it's a VPN, a proxy, Tor or a hosting server, and refuses the ones you choose with a 403.
+The official [Better Auth](https://www.better-auth.com) plugin for the [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-nodejs-better-auth) API: it looks up the address behind each sign-up, where it is, which network it comes from and whether it's a VPN, a proxy, Tor or a hosting server, and refuses the ones you choose with a 403.
 
 ## Getting Started
 
@@ -13,7 +13,7 @@ npm install internetdata-better-auth
 
 Requires Node.js 22 or newer and Better Auth 1.7 or newer. TypeScript types are included.
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io). A free key answers the basics on its organization's quota: the country, the network without its type, the hostname, and the Tor, relay and anycast flags. A paid plan answers more fields, the VPN, proxy and hosting flags among them, at the volume you need ([pricing](https://internetdata.io/pricing)). Past the quota, each lookup raises `quota_exceeded` until the quota resets, and the plugin lets the sign-up through and logs it ([When a lookup fails](#when-a-lookup-fails)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-nodejs-better-auth). A free key answers the basics on its organization's quota: the country, the network without its type, the hostname, and the Tor, relay and anycast flags. A paid plan answers more fields, the VPN, proxy and hosting flags among them, at the volume you need ([pricing](https://internetdata.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-nodejs-better-auth)). Past the quota, each lookup raises `quota_exceeded` until the quota resets, and the plugin lets the sign-up through and logs it ([When a lookup fails](#when-a-lookup-fails)).
 
 ```ts
 import { betterAuth } from 'better-auth';
@@ -128,7 +128,7 @@ There are official InternetData client libraries available for many languages in
 
 Geolocation, anonymity, ownership, network, service and domain data for any IP address, AS or domain, by API or as databases you download.
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-nodejs-better-auth)
 
 ## License
 
