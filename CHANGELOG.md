@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-21
+
+### Fixes
+
+- Require @internetdata/internetdata 3.6.1: a NaN bound is refused when it is built ([`a4742aa`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/a4742aaf33147151b4f41f4f2f733d8f0d2efaef))
+- Test corpus: six more crawler terms ([`9f52aa3`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/9f52aa3f2ae123189ee6d6a576c2fe1a19c1b0d3))
+- Test corpus: six more crawler terms ([`4224348`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/42243481c97130dea36ee78274e0f507ee7aa77f))
+- Test corpus: seven more crawler terms ([`8b1db23`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/8b1db233f906d0656cc1b56db7c9346aa20e7646))
+- Test corpus: two more crawler terms, and seven agents that are no crawler ([`fb58e21`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/fb58e21bbbcff3ecc1d18aa470f30525b4d3cbd2))
+- Test corpus: a bogon's is_place and place, and four more crawler terms ([`59782fa`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/59782fae1b7d0caf31f2333382131f24ce54cdb7))
+
 ## 1.0.1 - 2026-12-16
 
 ### Features
