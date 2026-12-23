@@ -10,7 +10,7 @@ import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { InternetData } from '@internetdata/internetdata';
 
-import { internetdata } from '../dist/index.js';
+import { headerIpSelector, internetdata } from '../dist/index.js';
 
 const data = JSON.parse(readFileSync(new URL('../testdata/testdata.json', import.meta.url), 'utf8'));
 const BASE_URL = 'http://localhost:3000';
@@ -57,11 +57,11 @@ function signUps(options) {
         })],
     });
     let n = 0;
-    const signUp = async () => {
+    const signUp = async (headers = {}) => {
         n += 1;
         const res = await auth.handler(new Request(`${BASE_URL}/api/auth/sign-up/email`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json', origin: BASE_URL },
+            headers: { 'content-type': 'application/json', origin: BASE_URL, ...headers },
             body: JSON.stringify({ email: `c${n}@example.com`, password: 'correct-horse-battery', name: 'C' }),
         }));
         return res.status;
@@ -174,6 +174,49 @@ test('corpus: a spent quota is a failed lookup, logged once a minute', async () 
         blockCondition: toIdiom(c.condition), failClosed: true, onError: () => {},
     });
     assert.equal(await closed.signUp() === 200, c.expect.failClosed.passes, c.why);
+});
+
+// The free plan's answer, for the one public address below: it lacks is_hosting, so the warning of a
+// missing member has something to say after the address's.
+function freeClient() {
+    const body = data.lookup.find((c) => c.name === 'free-answer').body;
+    return new InternetData({
+        cache: false,
+        retries: 0,
+        fetch: async () => new Response(JSON.stringify(body), {
+            status: 200, headers: { 'content-type': 'application/json' },
+        }),
+    });
+}
+
+// A header a visitor writes can name a different private address on every request, and any text after a
+// zone, escape codes included.
+test('corpus: a non-public client address warns once, named without its zone', async () => {
+    const { ips, warnings: expected, zoned, why } = data.middleware.bogonWarning;
+    const run = async (sent) => {
+        const warnings = [];
+        const { signUp, lookups } = signUps({
+            client: freeClient(),
+            ipSelector: headerIpSelector('x-client-ip'),
+            blockCondition: { isHosting: true },
+            onWarn: (m) => warnings.push(m),
+        });
+        for (const ip of sent) {
+            assert.equal(await signUp({ 'x-client-ip': ip }), 200, why);
+        }
+        assert.deepEqual(lookups.map((lookup) => lookup.ip), sent, why);
+        return warnings;
+    };
+
+    const warnings = await run([...ips, '45.83.91.1']);
+    assert.equal(warnings.length, expected + 1, why);
+    assert.ok(warnings[0].includes(`resolved the client address as ${ips[0]}, which is not a public address`), warnings[0]);
+    assert.match(warnings[expected], /names isHosting/);
+
+    const [warning, ...more] = await run([zoned.ip]);
+    assert.equal(more.length, 0, why);
+    assert.ok(warning.includes(`resolved the client address as ${zoned.names}, which is not a public address`), warning);
+    assert.ok(!warning.includes('forged') && !warning.includes('\u001b'), warning);
 });
 
 test('the corpus is the one emitted for this repo', () => {
