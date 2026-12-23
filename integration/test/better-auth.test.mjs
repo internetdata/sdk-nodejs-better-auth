@@ -83,8 +83,8 @@ for (const [env, baseUrl] of [['prod', undefined], ['staging', STAGING_API]]) {
 }
 
 // The CI key's organization is on the free plan: its answer carries cap_reached, false, which no keyless answer
-// does, or, once its full lookups for the UTC day are used, the lookup fails as quota_exceeded. Which one a run
-// sees depends on the day's count.
+// does, or, once its quota is used, the lookup fails as quota_exceeded. Which one a run
+// sees depends on what has been used.
 test('staging: the CI key reaches the wire', { skip: skipForNoKey() }, async () => {
     const res = await signUps({ baseUrl: STAGING_API, apiKey: stagingKey() })();
     assert.equal(res.status, 200);
