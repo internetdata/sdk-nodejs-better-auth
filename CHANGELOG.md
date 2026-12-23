@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-23
+
+### Fixes
+
+- Require @internetdata/internetdata 3.6.2: the middleware warns once of a non-public client address, whatever the address ([`16acacc`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/16acacc5830ced000b55e94a5a51fd01c03d2d13))
+
 ## 1.0.2 - 2026-12-21
 
 ### Fixes
