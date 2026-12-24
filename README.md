@@ -53,18 +53,33 @@ A condition is written in the shape of a result, and only the members you name c
 ```ts
 blockCondition: { location: { country: ['CU', 'IR', 'KP'] } }        // a country, on every plan
 blockCondition: [{ isTor: true }, { isRelay: true }]                  // a list is OR, on every plan
-blockCondition: { asn: { type: 'hosting' } }                          // the network's type
-blockCondition: [{ isHosting: true }, { isCdn: true }]                // servers, not people
-blockCondition: [{ isVpn: true }, { isResproxy: true }]               // anonymity
+blockCondition: { asn: { type: 'education' } }                        // a school or university network
+blockCondition: { isCdn: true }                                       // content delivery networks
+blockCondition: [{ isVpn: true }, { isTor: true }]                    // anonymity
 blockCondition: { isIspproxy: true }                                  // an ISP proxy
 blockCondition: { place: { category: 'airport' } }                    // an airport's network
 blockCondition: { isVpn: true, vpn: { provider: 'nordvpn' } }         // one provider
-blockCondition: { resproxy: { hits: { gte: 5 } } }                    // a numeric threshold
+blockCondition: { dcproxy: { hits: { gte: 5 } } }                     // a numeric threshold
 ```
 
 The first two work on every plan, and the rest need a paid plan.
 
 Values match by equality, strings without regard to case, and an array means any of them. `{ gte, gt, lte, lt }` compares numbers. A member set to `false` or `null` is ignored, and a condition that constrains nothing is refused when the plugin is built, since it would refuse every sign-up.
+
+A rule on residential proxies (`isResproxy`, `resproxy.hits`) or on hosting (`isHosting`, `asn.type`) also refuses people on iCloud Private Relay, Apple's service for iPhone and Mac users, whose addresses are often seen as both. To act on either, leave it out of `blockCondition` and decide in `onLookup`, testing `isRelay` first:
+
+```ts
+import { APIError } from 'better-auth/api';
+
+internetdata({
+    apiKey: process.env.INTERNETDATA_API_KEY,
+    onLookup: ({ result }) => {
+        if (!result?.isRelay && (result?.isResproxy || result?.isHosting)) {
+            throw new APIError('FORBIDDEN', { message: 'Please turn off your proxy to sign up.' });
+        }
+    },
+})
+```
 
 Without a `blockCondition` nobody is refused, and `onLookup` gets each answer to record or act on:
 
@@ -110,7 +125,9 @@ The left-most `X-Forwarded-For` entry is whatever the visitor sent, so `xffIpSel
 
 ## When a lookup fails
 
-A lookup that fails (a network error, a timeout, a spent quota, an outage of ours) lets the sign-up through and logs it through Better Auth's logger, a spent quota at error level and at most once a minute, however many sign-ups it fails. `failClosed: true` refuses the sign-up instead. A lookup holds the request for at most 2.5 seconds (`timeoutMs`) and is not retried (`retries`).
+A lookup that fails (a network error, a timeout, a refused key, a spent quota, an outage of ours) lets the sign-up through. It is logged through Better Auth's logger at most once a minute, however many sign-ups it fails, naming its kind and never the address or anything the visitor sent: a refused key and a spent quota at error level, a network failure, a server error and a rate limit as warnings. A `bad_request` isn't logged, since a visitor can cause one. `failClosed: true` refuses the sign-up instead. A lookup holds the request for at most 2.5 seconds (`timeoutMs`) and is not retried (`retries`).
+
+With no `apiKey`, or a blank one, and no `client` of your own, the plugin says so once when it is created, through `onWarn` or `console.warn`: lookups then run on the small quota your server's own address has, with the basic fields alone.
 
 Each answer is cached per address for the client's default time, so a burst of sign-ups from one address makes one lookup. Pass `client` to share an existing `InternetData` client and its cache.
 
