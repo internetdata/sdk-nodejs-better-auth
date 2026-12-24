@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.6 - 2026-12-24
+
+### Features
+
+- Require @internetdata/internetdata 3.8.0: onLookup is told when a crawler's agent was withheld, and an empty entry in a condition list no longer matches everything ([`2591e7d`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/2591e7da86d4e7ed02adedc4e102de3311913d74))
+
 ## 1.0.5 - 2026-12-24
 
 ### Features
