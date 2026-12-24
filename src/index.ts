@@ -67,6 +67,12 @@ export function internetdata(options: Options = {}): BetterAuthPlugin {
         defaultIpSelector,
         selectors.userAgentSelector,
     );
+    // The core is handed a client either way, so it can't tell that no key came with it.
+    if (!options.client && (options.apiKey ?? '').trim() === '') {
+        warn('[internetdata] no API key is set, so addresses are looked up on the small quota this server\'s own '
+            + 'address has, with the basic fields alone. Pass apiKey, or a client of your own: '
+            + 'https://app.internetdata.io');
+    }
     const matches = pathMatcher(options.paths ?? DEFAULT_PATHS);
     const message = options.message ?? 'Access from this network is not allowed.';
     let warnedChain = false;
