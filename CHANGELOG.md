@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.5 - 2026-12-24
+
+### Features
+
+- Require @internetdata/internetdata 3.7.0: a refused key and a failed lookup are logged, and a long User-Agent no longer gets past a block ([`1d3acb1`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/1d3acb10e8a8ebf5628d04c8c35a78c70845a9b6))
+- Say when the plugin is built with no API key ([`e7728b9`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/e7728b9d56c321dd6f06408247b2fb0af95546b5))
+
+### Fixes
+
+- Leave a visitor's text out of the log of a failed lookup ([`41abb8e`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/41abb8e882d5a37c17495d398061ad0a26a1830e))
+
 ## 1.0.4 - 2026-12-23
 
 ### Fixes
