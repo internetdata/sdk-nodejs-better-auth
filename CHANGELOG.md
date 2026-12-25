@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.7 - 2026-12-25
+
+### Fixes
+
+- Require @internetdata/internetdata 3.8.1: a condition list entry that names nothing is refused, and allowBots knows seven more crawlers ([`af7a5d1`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/af7a5d14c8bff55453483145fc8a20e876c12dd6))
+
 ## 1.0.6 - 2026-12-24
 
 ### Features
