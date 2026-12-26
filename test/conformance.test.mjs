@@ -28,11 +28,12 @@ function toIdiom(condition) {
     return Object.fromEntries(Object.entries(condition).map(([k, v]) => [camel(k), v]));
 }
 
-function clientAnswering(body, status = 200, headers = {}) {
+function clientAnswering(body, status = 200, headers = {}, baseUrl = undefined) {
     return new InternetData({
         cache: false,
         retries: 0,
         apiKey: 'key',
+        baseUrl: baseUrl,
         fetch: async () => new Response(JSON.stringify(body ?? {}), {
             status: status, headers: { 'content-type': 'application/json', ...headers },
         }),
@@ -228,13 +229,15 @@ test('the corpus is the one emitted for this repo', () => {
 // with a word of the answer or of the request.
 const FAILED = data.middleware.failedLookups;
 const VISITOR = '146.70.116.130';
+// A base URL of the client's own, so a line that repeats it shows.
+const BASE_URL_OF_CLIENT = 'https://lookup-host.test/v9';
 
 for (const c of FAILED.cases) {
     test(`corpus: a failed lookup, ${c.name}`, async () => {
         for (const failClosed of [false, true]) {
             const said = { warn: [], error: [] };
             const { signUp, lookups } = signUps({
-                client: clientAnswering(c.body, c.status, c.headers),
+                client: clientAnswering(c.body, c.status, c.headers, BASE_URL_OF_CLIENT),
                 ipSelector: () => VISITOR,
                 blockCondition: toIdiom(FAILED.condition),
                 failClosed: failClosed,
@@ -260,6 +263,12 @@ for (const c of FAILED.cases) {
             assert.ok(found[0].includes(failClosed ? 'refused' : 'let through'), found[0]);
             for (const text of [c.body.error, c.body.rc, VISITOR, 'visitor-marker']) {
                 assert.ok(text === undefined || !found[0].includes(text), `${found[0]} holds ${text}`);
+            }
+            // The one bad_request that is said: the API answers no address with a 404, so the base URL is wrong.
+            if (c.status === 404) {
+                assert.match(found[0], /\b404\b/, FAILED.why);
+                assert.match(found[0], /base URL/, FAILED.why);
+                assert.ok(!found[0].includes(new URL(BASE_URL_OF_CLIENT).host), `${found[0]} holds the base URL`);
             }
         }
     });
