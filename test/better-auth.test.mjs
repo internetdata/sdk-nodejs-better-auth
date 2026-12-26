@@ -256,6 +256,16 @@ test('an onWarn that throws stops neither the build without a key nor a sign-up'
     assert.equal(db.user.length, 1);
 });
 
+test('an onWarn that throws does not stop the build over a key the plugin does not read', (t) => {
+    const printed = t.mock.method(console, 'error', () => {});
+    const broken = () => {
+        throw new TypeError('no logger');
+    };
+    internetdata({ apiKey: 'key', blockConditon: { isVpn: true }, onWarn: broken });
+    assert.equal(printed.mock.callCount(), 1);
+    assert.match(printed.mock.calls[0].arguments[0], /^internetdata: unknown option "blockConditon"/);
+});
+
 test('failClosed refuses the sign-up when the lookup fails', async () => {
     const { client } = stubClient(undefined, () => {
         throw new TypeError('fetch failed');
