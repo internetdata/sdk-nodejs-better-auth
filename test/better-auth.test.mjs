@@ -245,6 +245,17 @@ test('no API key is warned of once when the plugin is built, and never for a cli
     }
 });
 
+test('an onWarn that throws stops neither the build without a key nor a sign-up', async (t) => {
+    const printed = t.mock.method(console, 'error', () => {});
+    const broken = () => {
+        throw new TypeError('no logger');
+    };
+    const { auth, db } = makeAuth(internetdata({ onWarn: broken, blockCondition: { isVpn: true } }));
+    assert.equal(printed.mock.callCount(), 1);
+    assert.equal((await signUp(auth, { 'x-forwarded-for': '10.0.0.1' })).status, 200);
+    assert.equal(db.user.length, 1);
+});
+
 test('failClosed refuses the sign-up when the lookup fails', async () => {
     const { client } = stubClient(undefined, () => {
         throw new TypeError('fetch failed');
