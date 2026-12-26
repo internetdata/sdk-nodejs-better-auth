@@ -1,6 +1,6 @@
 {
     "name": "internetdata-better-auth",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "description": "Official Better Auth plugin for the InternetData API. Look up the visitor behind each sign-up: location, network, VPN, proxy, Tor and hosting, and refuse the ones you choose.",
     "type": "module",
     "packageManager": "pnpm@12.12.1",

@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.8 - 2026-12-26
+
+### Features
+
+- Require @internetdata/internetdata 3.9.0: a wrong base URL is logged, a place carries its region, and allowBots knows eight more crawlers ([`ae49edd`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/ae49edd0b976a9ecdf1462f093ffc019b690699e))
+
+### Fixes
+
+- Keep an onWarn that throws from stopping the app or a sign-up ([`73e224b`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/73e224b2b6d6003ccf3b2c413e49914f1afcdfc6))
+- Keep an onWarn that throws from stopping the app over a misspelled option ([`478d4ab`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/478d4aba0501982a5e17ea242f6652b46e10578b))
+
 ## 1.0.7 - 2026-12-25
 
 ### Fixes
