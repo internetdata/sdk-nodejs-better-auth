@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.9 - 2026-12-27
+
+### Fixes
+
+- Require @internetdata/internetdata 3.9.1: cached answers expire on Cloudflare Workers, a zoned address answered 404 logs nothing, and allowBots knows four more crawlers ([`16787b9`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/16787b9101973f65ed7f1460768f236f706d42aa))
+
 ## 1.0.8 - 2026-12-26
 
 ### Features
