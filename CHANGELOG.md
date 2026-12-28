@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.10 - 2026-12-28
+
+### Features
+
+- Require @internetdata/internetdata 3.10.0: a proxy says how it matched, a rejecting onWarn or onError no longer ends the process, and allowBots knows five more crawlers ([`538b50b`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/538b50b97dfe223ca2b8b991c554ff0d09e1ff4a))
+
+### Fixes
+
+- An onWarn whose promise rejects no longer ends the process ([`7c29bd6`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/7c29bd6fcfee9f5ffa96b1e083fb5e56be769d5f))
+- Check a forwarded address that carries its port instead of passing it ([`baac5d4`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/baac5d48100c1d301cfe5becde72aa1d5e7d4843))
+
 ## 1.0.9 - 2026-12-27
 
 ### Fixes
