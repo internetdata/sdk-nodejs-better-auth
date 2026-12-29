@@ -137,8 +137,7 @@ const ADAPTER_OPTIONS: Record<Exclude<keyof Options, keyof MiddlewareOptions<Aut
 
 const view = (request: AuthRequest) => ({
     header: (name: string) => header(request, name),
-    frameworkIp: () => getIP(request.request ?? request.headers ?? new Headers(), fullLength(request.options))
-        ?? nearestHop(request),
+    frameworkIp: () => getIP(withoutPorts(request), fullLength(request.options)) ?? nearestHop(request),
 });
 
 function header(request: AuthRequest, name: string): string | undefined {
@@ -155,39 +154,58 @@ function fullLength(options: AuthRequest['options']): AuthRequest['options'] {
 /**
  * The right-most entry of a forwarded chain Better Auth resolves nothing from: with no `trustedProxies` it takes a
  * header only when it holds one entry, so a visitor who sends an `X-Forwarded-For` of their own, which a proxy
- * then appends to, would otherwise go unchecked. The right-most entry is the address the nearest proxy saw, read
- * without the port some proxies add to it. An entry that holds no address resolves nothing.
+ * then appends to, would otherwise go unchecked. The right-most entry is the address the nearest proxy saw. One
+ * that holds no address resolves nothing, whatever another header says.
  */
 function nearestHop(request: AuthRequest): string | undefined {
     const settings = request.options.advanced?.ipAddress;
     if (settings?.disableIpTracking === true || (settings?.trustedProxies?.length ?? 0) > 0) {
         return undefined;
     }
+    const headers = withoutPorts(request);
     for (const name of settings?.ipAddressHeaders ?? ['x-forwarded-for']) {
-        const chain = (header(request, name) ?? '').split(',').map((e) => e.trim()).filter((e) => e !== '');
+        const chain = (headers.get(name) ?? '').split(',').map((e) => e.trim()).filter((e) => e !== '');
         if (chain.length > 1) {
-            const entry = chain[chain.length - 1]!;
-            const hop = WITH_PORT.exec(entry)?.slice(1).find((address) => address !== undefined) ?? entry;
-            if (isIP(hop) !== 0) {
-                return hop;
-            }
+            const hop = chain[chain.length - 1]!;
+            return isIP(hop) !== 0 ? hop : undefined;
         }
     }
     return undefined;
 }
 
+// The request's headers with no port or brackets on a forwarded address. Better Auth reads no entry that has one, so
+// it resolves no address from it, and the middleware core never gets one to read.
+function withoutPorts(request: AuthRequest): Headers {
+    const headers = new Headers(request.request?.headers ?? request.headers);
+    for (const name of request.options.advanced?.ipAddress?.ipAddressHeaders ?? ['x-forwarded-for']) {
+        const chain = headers.get(name);
+        if (chain !== null) {
+            headers.set(name, chain.split(',').map((entry) => withoutPort(entry.trim())).join(', '));
+        }
+    }
+    return headers;
+}
+
+function withoutPort(entry: string): string {
+    const [, v4, v6] = (entry.length <= MAX_PORTED_LENGTH ? WITH_PORT.exec(entry) : null) ?? [];
+    return v4 ?? (v6?.includes(':') ? v6 : entry);
+}
+
+// Longer than an IPv6 address with a zone, its brackets and a port. A visitor can fill a header with megabytes.
+const MAX_PORTED_LENGTH = 128;
 // `192.0.2.1:443`, `[2001:db8::1]:443` or `[2001:db8::1]`: a bare IPv6 address has colons of its own.
-const WITH_PORT = /^(?:\[([^\]]+)\](?::\d+)?|([\d.]+):\d+)$/;
+const WITH_PORT = /^(?:(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}|\[([^\]]+)\](?::\d{1,5})?)$/;
 
 const selectors = bindSelectors<AuthRequest>(view);
 
 /**
  * The address Better Auth itself resolves, as its rate limiter does: the headers named in
  * `advanced.ipAddress.ipAddressHeaders` (`X-Forwarded-For` by default), walked past
- * `advanced.ipAddress.trustedProxies`, at full length for an IPv6 address. With no trusted proxy set, Better
- * Auth takes `X-Forwarded-For` only when it holds one address; a longer chain is checked at its right-most
- * entry, the address your nearest proxy saw, with a warning. With `disableIpTracking` it resolves none, which
- * leaves every request unchecked with a warning. Set those options for your edge, or pick another selector.
+ * `advanced.ipAddress.trustedProxies`, at full length for an IPv6 address. An address a proxy wrote with its
+ * port is read without it. With no trusted proxy set, Better Auth takes `X-Forwarded-For` only when it holds
+ * one address; a longer chain is checked at its right-most entry, the address your nearest proxy saw, with a
+ * warning. With `disableIpTracking` it resolves none, which leaves every request unchecked with a warning. Set
+ * those options for your edge, or pick another selector.
  */
 export const defaultIpSelector: IpSelector<AuthRequest> = selectors.defaultIpSelector;
 
