@@ -10,7 +10,7 @@ import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { InternetData } from '@internetdata/internetdata';
 
-import { headerIpSelector, internetdata } from '../dist/index.js';
+import { headerIpSelector, internetdata, xffIpSelector } from '../dist/index.js';
 
 const data = JSON.parse(readFileSync(new URL('../testdata/testdata.json', import.meta.url), 'utf8'));
 const BASE_URL = 'http://localhost:3000';
@@ -322,5 +322,51 @@ for (const agent of LONG.agents) {
             assert.ok(bytes <= 1024 && bytes > 1020, `${bytes} bytes sent`);
         }
         assert.ok(header.startsWith(sent[0]), LONG.why);
+    });
+}
+
+// A proxy may write the visitor's address with its port. Better Auth reads no entry that has one, so the default
+// is checked beside xffIpSelector().
+const PORTED = data.middleware.forwardedPort;
+// Better Auth writes an IPv6 address out in full, so the address handed to the app is compared as canonical text.
+const canonical = (ip) => (ip?.includes(':') ? new URL(`http://[${ip}]/`).hostname.slice(1, -1) : ip);
+
+for (const [name, ipSelector] of [['Better Auth\'s address', undefined], ['xffIpSelector()', xffIpSelector()]]) {
+    test(`corpus: a forwarded address with its port is checked without it, through ${name}`, async () => {
+        const visit = async (address) => {
+            const asked = [];
+            const warnings = [];
+            const { signUp, lookups } = signUps({
+                client: new InternetData({
+                    cache: false,
+                    retries: 0,
+                    fetch: async (input) => {
+                        const url = new URL(typeof input === 'string' ? input : input.url);
+                        asked.push(decodeURIComponent(url.pathname.slice(1)));
+                        const body = data.lookup.find((c) => c.name === 'free-answer').body;
+                        return new Response(JSON.stringify({ ...body, ip: asked.at(-1), is_vpn: true }), {
+                            status: 200, headers: { 'content-type': 'application/json' },
+                        });
+                    },
+                }),
+                ipSelector: ipSelector,
+                blockCondition: toIdiom(PORTED.condition),
+                onWarn: (m) => warnings.push(m),
+            });
+            const status = await signUp({ 'x-forwarded-for': address });
+            return { status: status, ip: canonical(lookups[0]?.ip), asked: asked, warnings: warnings };
+        };
+
+        for (const c of PORTED.cases) {
+            const got = await visit(c.address);
+            assert.equal(got.status, PORTED.expect.blocked ? 403 : 200, `${c.name}: ${PORTED.why}`);
+            assert.equal(got.asked.length, PORTED.expect.requests, c.name);
+            assert.equal(got.asked[0], c.asked, c.name);
+            assert.equal(got.ip, c.asked, c.name);
+        }
+        const { asked, warnings } = await visit(PORTED.private.address);
+        assert.equal(asked.length, PORTED.private.requests, PORTED.why);
+        assert.equal(warnings.length, PORTED.private.warnings, warnings.join(' | '));
+        assert.ok(warnings[0].includes(`resolved the client address as ${PORTED.private.names}, which`), warnings[0]);
     });
 }
