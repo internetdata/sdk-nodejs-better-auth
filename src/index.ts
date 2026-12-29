@@ -155,7 +155,8 @@ function fullLength(options: AuthRequest['options']): AuthRequest['options'] {
  * The right-most entry of a forwarded chain Better Auth resolves nothing from: with no `trustedProxies` it takes a
  * header only when it holds one entry, so a visitor who sends an `X-Forwarded-For` of their own, which a proxy
  * then appends to, would otherwise go unchecked. The right-most entry is the address the nearest proxy saw. One
- * that holds no address resolves nothing, whatever another header says.
+ * that holds no address resolves nothing, and no later header's chain is read in its place. A later header holding
+ * one address is Better Auth's to read, chain or no chain before it.
  */
 function nearestHop(request: AuthRequest): string | undefined {
     const settings = request.options.advanced?.ipAddress;

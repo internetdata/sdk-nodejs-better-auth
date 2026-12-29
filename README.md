@@ -108,7 +108,7 @@ betterAuth({
 });
 ```
 
-With no `trustedProxies`, a longer `X-Forwarded-For` is checked at its right-most entry, the address your nearest proxy saw, so a visitor who sends the header themselves can't skip the check. The plugin warns once when it does this; behind more than one proxy, list them in `trustedProxies`. An address a proxy wrote with its port, `45.83.91.1:51234` or `[2001:db8::1]:443`, is read without it. An IPv6 visitor is looked up at their full address, though Better Auth's rate limiter keys on the /64. With `disableIpTracking`, the plugin looks nothing up, lets the sign-up through and warns once. Outside production Better Auth falls back to `127.0.0.1`, a private address answered locally without a lookup.
+With no `trustedProxies`, a longer `X-Forwarded-For` is checked at its right-most entry, the address your nearest proxy saw, so a visitor who sends the header themselves can't skip the check. The plugin warns once when it does this; behind more than one proxy, list them in `trustedProxies`. Name in `ipAddressHeaders` only headers your proxy writes: Better Auth reads a later one that holds a single address before the chain in an earlier one, so a visitor could write that address. An address a proxy wrote with its port, `45.83.91.1:51234` or `[2001:db8::1]:443`, is read without it. An IPv6 visitor is looked up at their full address, though Better Auth's rate limiter keys on the /64. With `disableIpTracking`, the plugin looks nothing up, lets the sign-up through and warns once. Outside production Better Auth falls back to `127.0.0.1`, a private address answered locally without a lookup.
 
 `ipSelector` replaces Better Auth's address with your own choice:
 

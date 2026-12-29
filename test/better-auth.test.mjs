@@ -421,7 +421,7 @@ test('a port is left off a lone entry and behind trusted proxies too', async () 
 });
 
 // A second header is one the visitor may have written themselves.
-test('a chain whose right-most entry holds no address is not passed over for another header', async () => {
+test('a chain whose right-most entry holds no address is not passed over for another header\'s chain', async () => {
     const { client, asked } = stubClient();
     const { auth } = makeAuth(internetdata({ client: client, failClosed: true, blockCondition: { isVpn: true } }), {
         ipAddress: { ipAddressHeaders: ['x-forwarded-for', 'x-client-ip'] },
