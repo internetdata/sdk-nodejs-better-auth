@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.11 - 2026-12-29
+
+### Fixes
+
+- Check a forwarded address with a port wherever it stands in the chain ([`12c1134`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/12c11347622838d69e06d032f209355d783dcc75))
+- Require @internetdata/internetdata 3.10.1: an address written with its port is checked, an async skip is awaited, a base URL whose password would send the key elsewhere is refused, and allowBots knows three more crawlers ([`db41efe`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/db41efecf5988f785427bd3e517bf4948b4f9b74))
+
 ## 1.0.10 - 2026-12-28
 
 ### Features
