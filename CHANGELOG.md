@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.12 - 2026-12-30
+
+### Features
+
+- Require @internetdata/internetdata 3.11.0: an async ipSelector is awaited, changing an answer no longer changes the cached one, a base URL with an @ past its host is refused, and allowBots knows three more crawlers ([`647817f`](https://github.com/internetdata/sdk-nodejs-better-auth/commit/647817f39c422a6b375ac012ba6f1cf49a162e5a))
+
 ## 1.0.11 - 2026-12-29
 
 ### Fixes
