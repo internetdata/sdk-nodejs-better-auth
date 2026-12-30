@@ -535,3 +535,21 @@ test('builds as the README does, with the key set and unset', async () => {
         }
     }
 });
+
+// Plain JavaScript can pass an `async` ipSelector. What it resolves to is checked, and one that rejects fails the
+// request, so no user is made for a visitor nobody looked up.
+test('an async ipSelector is waited for, and one that rejects fails the sign-up', async () => {
+    const { client, asked } = stubClient(PAID);
+    const visit = async (ipSelector) => {
+        const { auth, db } = makeAuth(internetdata({ client: client, ipSelector: ipSelector, blockCondition: { isVpn: true } }));
+        const res = await signUp(auth);
+        assert.equal(db.user.length, 0);
+        return res.status;
+    };
+    assert.equal(await visit(async () => PUBLIC_IP), 403);
+    assert.equal(await visit(async () => {
+        throw new Error('edge down');
+    }), 500);
+    assert.equal(await visit(() => Promise.reject(undefined)), 500);
+    assert.deepEqual(asked, [PUBLIC_IP]);
+});
