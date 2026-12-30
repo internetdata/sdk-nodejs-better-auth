@@ -478,3 +478,60 @@ test('every lookup names this plugin first in its User-Agent, then the SDK', asy
     assert.equal(res.status, 403);
     assert.deepEqual(agents, [`internetdata-better-auth/${VERSION} internetdata-nodejs/${BASE_VERSION}`]);
 });
+
+// Built exactly as the README builds it: an API key from the environment, the README's condition, and no database,
+// which Better Auth then keeps in memory. Every other test passes a client or a key of its own, so none could see
+// the plugin fail to start, or send no key, the README's way.
+test('builds as the README does, with the key set and unset', async () => {
+    const TOR_IP = '45.83.91.2';
+    const sent = [];
+    globalThis.fetch = async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        assert.equal(url.hostname, 'api.internetdata.io');
+        sent.push({ path: url.pathname, auth: request.headers.get('authorization') });
+        const ip = decodeURIComponent(url.pathname.slice(1));
+        return new Response(JSON.stringify({ ...FREE, ip: ip, is_tor: ip === TOR_IP }), {
+            status: 200, headers: { 'content-type': 'application/json' },
+        });
+    };
+    const names = ['INTERNETDATA_API_KEY', 'BETTER_AUTH_SECRET', 'BETTER_AUTH_URL'];
+    const saved = names.map((name) => [name, process.env[name]]);
+    process.env.BETTER_AUTH_SECRET = 'a-test-secret-that-is-at-least-32-characters-long';
+    process.env.BETTER_AUTH_URL = BASE_URL;
+    try {
+        for (const key of ['readme-key', undefined]) {
+            if (key === undefined) {
+                delete process.env.INTERNETDATA_API_KEY;
+            } else {
+                process.env.INTERNETDATA_API_KEY = key;
+            }
+            sent.length = 0;
+
+            const auth = betterAuth({
+                emailAndPassword: { enabled: true },
+                plugins: [
+                    internetdata({
+                        apiKey: process.env.INTERNETDATA_API_KEY,
+                        blockCondition: [{ location: { country: ['CU', 'IR', 'KP'] } }, { isTor: true }],
+                    }),
+                ],
+            });
+
+            assert.equal((await signUp(auth, { 'x-forwarded-for': PUBLIC_IP })).status, 200, `key ${key}`);
+            const refused = await signUp(auth, { 'x-forwarded-for': TOR_IP });
+            assert.equal(refused.status, 403, `key ${key}`);
+            assert.equal(refused.body.code, BLOCKED_CODE);
+            const authorization = key === undefined ? null : `Bearer ${key}`;
+            assert.deepEqual(sent, [PUBLIC_IP, TOR_IP].map((ip) => ({ path: `/${ip}`, auth: authorization })));
+        }
+    } finally {
+        for (const [name, value] of saved) {
+            if (value === undefined) {
+                delete process.env[name];
+            } else {
+                process.env[name] = value;
+            }
+        }
+    }
+});
